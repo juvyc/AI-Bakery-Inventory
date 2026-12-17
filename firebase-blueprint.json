@@ -1,0 +1,292 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Bakery inventory workspace settings owned by an authenticated baker.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "bakeryName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "expiryWarningDays": {
+          "type": "number"
+        },
+        "seededSample": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "bakeryName",
+        "expiryWarningDays",
+        "seededSample",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Ingredient": {
+      "title": "Ingredient",
+      "description": "Master bakery ingredient record with par threshold and aggregated stock.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Flour & Grains",
+            "Dairy & Eggs",
+            "Sugars & Sweeteners",
+            "Fats & Oils",
+            "Yeast & Leaveners",
+            "Chocolate & Nuts",
+            "Fruit & Botanicals",
+            "Packaging"
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["kg", "g", "L", "mL", "pcs", "bags", "cases"]
+        },
+        "currentQty": {
+          "type": "number"
+        },
+        "minThreshold": {
+          "type": "number"
+        },
+        "costPerUnit": {
+          "type": "number"
+        },
+        "storageZone": {
+          "type": "string",
+          "enum": ["Dry Pantry", "Walk-In Cooler", "Freezer", "Pastry Prep"]
+        },
+        "supplier": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "nearestExpiry": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$"
+        },
+        "activeLotsCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "category",
+        "unit",
+        "currentQty",
+        "minThreshold",
+        "costPerUnit",
+        "storageZone",
+        "supplier",
+        "nearestExpiry",
+        "activeLotsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IngredientLot": {
+      "title": "IngredientLot",
+      "description": "Batch/lot of a bakery ingredient with explicit expiration date for FEFO tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ingredientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ingredientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "lotCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-\\.\\/]+$"
+        },
+        "qty": {
+          "type": "number"
+        },
+        "initialQty": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["kg", "g", "L", "mL", "pcs", "bags", "cases"]
+        },
+        "expiresAt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "receivedAt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "supplier": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "depleted", "discarded"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "ingredientId",
+        "ingredientName",
+        "lotCode",
+        "qty",
+        "initialQty",
+        "unit",
+        "expiresAt",
+        "receivedAt",
+        "supplier",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "description": "Immutable ledger entry recording restocks, bake usage, and waste disposals.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ingredientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ingredientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "lotId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$"
+        },
+        "lotCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "type": {
+          "type": "string",
+          "enum": ["restock", "usage", "discard", "adjustment"]
+        },
+        "deltaQty": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "enum": ["kg", "g", "L", "mL", "pcs", "bags", "cases"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "ingredientId",
+        "ingredientName",
+        "lotId",
+        "lotCode",
+        "type",
+        "deltaQty",
+        "unit",
+        "note",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Bakery workspace metadata and alert threshold settings."
+    },
+    "/workspaces/{workspaceId}/ingredients/{ingredientId}": {
+      "schema": { "$ref": "#/entities/Ingredient" },
+      "description": "Master ingredient inventory items for a bakery workspace."
+    },
+    "/workspaces/{workspaceId}/lots/{lotId}": {
+      "schema": { "$ref": "#/entities/IngredientLot" },
+      "description": "Dated ingredient batches/lots for FEFO expiration tracking."
+    },
+    "/workspaces/{workspaceId}/movements/{movementId}": {
+      "schema": { "$ref": "#/entities/StockMovement" },
+      "description": "Immutable stock movement audit log for restocks, bakes, and waste."
+    }
+  }
+}

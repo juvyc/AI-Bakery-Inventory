@@ -1,0 +1,8 @@
+{
+  "name": "Levain Ledger",
+  "description": "Bakery ingredient inventory system for tracking stock levels, monitoring batch expiration dates, and alerting on low supplies.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

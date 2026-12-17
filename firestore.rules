@@ -1,0 +1,367 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Hardened Global Helpers
+    // ------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isWorkspacePathOwner(workspaceId) {
+      return isEmailVerified() && request.auth.uid == workspaceId;
+    }
+
+    function workspaceExists(workspaceId) {
+      return exists(/databases/$(database)/documents/workspaces/$(workspaceId));
+    }
+
+    function isWorkspaceRecordOwner(workspaceId) {
+      return workspaceExists(workspaceId)
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid;
+    }
+
+    function ingredientExistsAfter(workspaceId, ingredientId) {
+      return existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/ingredients/$(ingredientId));
+    }
+
+    function isValidCategory(val) {
+      return val is string && val in [
+        'Flour & Grains',
+        'Dairy & Eggs',
+        'Sugars & Sweeteners',
+        'Fats & Oils',
+        'Yeast & Leaveners',
+        'Chocolate & Nuts',
+        'Fruit & Botanicals',
+        'Packaging'
+      ];
+    }
+
+    function isValidUnit(val) {
+      return val is string && val in ['kg', 'g', 'L', 'mL', 'pcs', 'bags', 'cases'];
+    }
+
+    function isValidStorageZone(val) {
+      return val is string && val in ['Dry Pantry', 'Walk-In Cooler', 'Freezer', 'Pastry Prep'];
+    }
+
+    function isValidIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidOptionalIsoDate(val) {
+      return val is string && val.size() <= 10 && val.matches('^(|\\d{4}-\\d{2}-\\d{2})$');
+    }
+
+    // ------------------------------------------------------------------
+    // Validation Blueprints (Anti-Update-Gap)
+    // ------------------------------------------------------------------
+    function isValidWorkspace(data) {
+      return data.keys().hasAll([
+          'ownerId', 'bakeryName', 'expiryWarningDays', 'seededSample', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'bakeryName', 'expiryWarningDays', 'seededSample', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.bakeryName is string
+        && data.bakeryName.size() >= 1
+        && data.bakeryName.size() <= 80
+        && data.expiryWarningDays is number
+        && data.expiryWarningDays >= 1
+        && data.expiryWarningDays <= 60
+        && data.seededSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIngredient(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'category', 'unit', 'currentQty', 'minThreshold',
+          'costPerUnit', 'storageZone', 'supplier', 'nearestExpiry', 'activeLotsCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'category', 'unit', 'currentQty', 'minThreshold',
+          'costPerUnit', 'storageZone', 'supplier', 'nearestExpiry', 'activeLotsCount',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && isValidCategory(data.category)
+        && isValidUnit(data.unit)
+        && data.currentQty is number
+        && data.currentQty >= 0
+        && data.currentQty <= 1000000
+        && data.minThreshold is number
+        && data.minThreshold >= 0
+        && data.minThreshold <= 1000000
+        && data.costPerUnit is number
+        && data.costPerUnit >= 0
+        && data.costPerUnit <= 100000
+        && isValidStorageZone(data.storageZone)
+        && data.supplier is string
+        && data.supplier.size() <= 80
+        && isValidOptionalIsoDate(data.nearestExpiry)
+        && data.activeLotsCount is number
+        && data.activeLotsCount >= 0
+        && data.activeLotsCount <= 5000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLot(data) {
+      return data.keys().hasAll([
+          'ownerId', 'ingredientId', 'ingredientName', 'lotCode', 'qty', 'initialQty',
+          'unit', 'expiresAt', 'receivedAt', 'supplier', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'ingredientId', 'ingredientName', 'lotCode', 'qty', 'initialQty',
+          'unit', 'expiresAt', 'receivedAt', 'supplier', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ingredientId)
+        && data.ingredientName is string
+        && data.ingredientName.size() >= 1
+        && data.ingredientName.size() <= 80
+        && data.lotCode is string
+        && data.lotCode.size() >= 1
+        && data.lotCode.size() <= 40
+        && data.lotCode.matches('^[a-zA-Z0-9_\\-\\.\\/]+$')
+        && data.qty is number
+        && data.qty >= 0
+        && data.qty <= 1000000
+        && data.initialQty is number
+        && data.initialQty > 0
+        && data.initialQty <= 1000000
+        && isValidUnit(data.unit)
+        && isValidIsoDate(data.expiresAt)
+        && isValidIsoDate(data.receivedAt)
+        && data.supplier is string
+        && data.supplier.size() <= 80
+        && data.status is string
+        && data.status in ['active', 'depleted', 'discarded']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMovement(data) {
+      return data.keys().hasAll([
+          'ownerId', 'ingredientId', 'ingredientName', 'lotId', 'lotCode',
+          'type', 'deltaQty', 'unit', 'note', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'ingredientId', 'ingredientName', 'lotId', 'lotCode',
+          'type', 'deltaQty', 'unit', 'note', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.ingredientId)
+        && data.ingredientName is string
+        && data.ingredientName.size() >= 1
+        && data.ingredientName.size() <= 80
+        && data.lotId is string
+        && data.lotId.size() <= 128
+        && data.lotId.matches('^(|[a-zA-Z0-9_\\-]+)$')
+        && data.lotCode is string
+        && data.lotCode.size() <= 40
+        && data.type is string
+        && data.type in ['restock', 'usage', 'discard', 'adjustment']
+        && data.deltaQty is number
+        && data.deltaQty >= -1000000
+        && data.deltaQty <= 1000000
+        && isValidUnit(data.unit)
+        && data.note is string
+        && data.note.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // Collections & Subcollections
+    // ------------------------------------------------------------------
+    match /workspaces/{workspaceId} {
+      allow get: if isWorkspacePathOwner(workspaceId)
+        && isValidId(workspaceId)
+        && (resource == null || existing().ownerId == request.auth.uid);
+
+      allow list: if isWorkspacePathOwner(workspaceId)
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isWorkspacePathOwner(workspaceId)
+        && isValidId(workspaceId)
+        && isValidWorkspace(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isWorkspacePathOwner(workspaceId)
+        && isValidId(workspaceId)
+        && isValidWorkspace(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['bakeryName', 'expiryWarningDays', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['seededSample', 'updatedAt'])
+        );
+
+      allow delete: if false;
+
+      match /ingredients/{ingredientId} {
+        allow get: if isWorkspacePathOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(ingredientId)
+          && isWorkspaceRecordOwner(workspaceId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+
+        allow list: if isWorkspacePathOwner(workspaceId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isWorkspacePathOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(ingredientId)
+          && isValidIngredient(incoming())
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceRecordOwner(workspaceId);
+
+        allow update: if isWorkspacePathOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(ingredientId)
+          && isValidIngredient(incoming())
+          && existing().ownerId == request.auth.uid
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isWorkspaceRecordOwner(workspaceId)
+          && (
+            // Action: Edit ingredient details & thresholds
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'category', 'unit', 'minThreshold', 'costPerUnit',
+              'storageZone', 'supplier', 'updatedAt'
+            ]) ||
+            // Action: Sync aggregated stock & nearest expiry from lot changes
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'currentQty', 'nearestExpiry', 'activeLotsCount', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isWorkspacePathOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(ingredientId)
+          && isWorkspaceRecordOwner(workspaceId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      match /lots/{lotId} {
+        allow get: if isWorkspacePathOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(lotId)
+          && isWorkspaceRecordOwner(workspaceId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+
+        allow list: if isWorkspacePathOwner(workspaceId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isWorkspacePathOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(lotId)
+          && isValidLot(incoming())
+          && incoming().status == 'active'
+          && incoming().qty == incoming().initialQty
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && isWorkspaceRecordOwner(workspaceId)
+          && ingredientExistsAfter(workspaceId, incoming().ingredientId);
+
+        allow update: if isWorkspacePathOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(lotId)
+          && isValidLot(incoming())
+          && existing().ownerId == request.auth.uid
+          && existing().status == 'active'
+          && incoming().ownerId == existing().ownerId
+          && incoming().ingredientId == existing().ingredientId
+          && incoming().initialQty == existing().initialQty
+          && incoming().receivedAt == existing().receivedAt
+          && incoming().unit == existing().unit
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && isWorkspaceRecordOwner(workspaceId)
+          && (
+            // Action: Deduct usage or adjust active lot quantity
+            (
+              incoming().qty > 0
+              && incoming().status == 'active'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['qty', 'status', 'updatedAt'])
+            ) ||
+            // Action: Fully deplete or discard batch (terminal states)
+            (
+              incoming().qty == 0
+              && incoming().status in ['depleted', 'discarded']
+              && incoming().diff(existing()).affectedKeys().hasOnly(['qty', 'status', 'updatedAt'])
+            ) ||
+            // Action: Edit lot metadata (code, expiry, supplier, ingredient name sync)
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'lotCode', 'expiresAt', 'supplier', 'ingredientName', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isWorkspacePathOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(lotId)
+          && isWorkspaceRecordOwner(workspaceId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      match /movements/{movementId} {
+        allow get: if isWorkspacePathOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(movementId)
+          && isWorkspaceRecordOwner(workspaceId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+
+        allow list: if isWorkspacePathOwner(workspaceId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isWorkspacePathOwner(workspaceId)
+          && isValidId(workspaceId)
+          && isValidId(movementId)
+          && isValidMovement(incoming())
+          && incoming().createdAt == request.time
+          && isWorkspaceRecordOwner(workspaceId)
+          && ingredientExistsAfter(workspaceId, incoming().ingredientId);
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}
